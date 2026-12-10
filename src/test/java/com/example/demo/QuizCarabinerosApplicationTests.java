@@ -183,4 +183,133 @@ class QuizCarabinerosApplicationTests {
                 .andExpect(jsonPath("$.preguntas[0].opciones", hasSize(4)))
                 .andExpect(jsonPath("$.preguntas[0].justificacionLegal").isNotEmpty());
     }
+
+    @Test
+    void guardarYListarResultadosQuiz() throws Exception {
+        // Sin token -> 401
+        mockMvc.perform(get("/api/resultados"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/resultados")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quizId": 1,
+                                  "aciertos": 1,
+                                  "totalPreguntas": 2
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        // Registrar usuario 1
+        MvcResult reg1 = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Carlos Alberto",
+                                  "apellidos": "Muñoz Silva",
+                                  "email": "carlos.munoz@carabineros.cl",
+                                  "password": "ClaveSegura1"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String token1 = (String) JsonParserFactory.getJsonParser()
+                .parseMap(reg1.getResponse().getContentAsString())
+                .get("token");
+
+        // Validación: aciertos > totalPreguntas -> 400
+        mockMvc.perform(post("/api/resultados")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quizId": 1,
+                                  "aciertos": 5,
+                                  "totalPreguntas": 2
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+
+        // Validación: quiz inexistente -> 404
+        mockMvc.perform(post("/api/resultados")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quizId": 9999,
+                                  "aciertos": 1,
+                                  "totalPreguntas": 2
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").exists());
+
+        // Guardar resultado con fecha explícita (ej. intento más antiguo)
+        mockMvc.perform(post("/api/resultados")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quizId": 1,
+                                  "aciertos": 1,
+                                  "totalPreguntas": 2,
+                                  "fecha": 1700000000000
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.quizId").value(1))
+                .andExpect(jsonPath("$.tituloQuiz").isNotEmpty())
+                .andExpect(jsonPath("$.aciertos").value(1))
+                .andExpect(jsonPath("$.totalPreguntas").value(2))
+                .andExpect(jsonPath("$.porcentaje").value(50))
+                .andExpect(jsonPath("$.fecha").value(1700000000000L));
+
+        // Guardar segundo resultado sin fecha (toma timestamp actual, más reciente)
+        mockMvc.perform(post("/api/resultados")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quizId": 1,
+                                  "aciertos": 2,
+                                  "totalPreguntas": 2
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.porcentaje").value(100))
+                .andExpect(jsonPath("$.fecha").value(greaterThan(1700000000000L)));
+
+        // Listar resultados ordenados por fecha descendente
+        mockMvc.perform(get("/api/resultados")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].porcentaje").value(100))
+                .andExpect(jsonPath("$[1].porcentaje").value(50));
+
+        // Registrar usuario 2 y verificar aislamiento de historial
+        MvcResult reg2 = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Ana María",
+                                  "apellidos": "Torres Vega",
+                                  "email": "ana.torres@carabineros.cl",
+                                  "password": "ClaveSegura1"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String token2 = (String) JsonParserFactory.getJsonParser()
+                .parseMap(reg2.getResponse().getContentAsString())
+                .get("token");
+
+        mockMvc.perform(get("/api/resultados")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
 }
