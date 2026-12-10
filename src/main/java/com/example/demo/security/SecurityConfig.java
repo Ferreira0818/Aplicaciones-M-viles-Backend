@@ -44,7 +44,7 @@ public class SecurityConfig {
                     response.getWriter().write("{\"error\":\"No autorizado. Token inválido o ausente\"}");
                 }))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/h2-console/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/health", "/h2-console/**").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()
                 )
