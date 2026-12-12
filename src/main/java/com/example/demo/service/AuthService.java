@@ -3,6 +3,7 @@ package com.example.demo.service;
 import com.example.demo.dto.AuthResponse;
 import com.example.demo.dto.LoginRequest;
 import com.example.demo.dto.RegisterRequest;
+import com.example.demo.dto.ResetPasswordRequest;
 import com.example.demo.dto.UsuarioDto;
 import com.example.demo.entity.Usuario;
 import com.example.demo.exception.ApiException;
@@ -63,6 +64,20 @@ public class AuthService {
 
         String token = jwtService.generateToken(usuario);
         return new AuthResponse(token, UsuarioDto.from(usuario));
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        String email = normalizeAndValidateEmail(request.email());
+        validatePassword(request.newPassword());
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "No existe un usuario registrado con ese correo electrónico"));
+
+        usuario.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        usuarioRepository.save(usuario);
     }
 
     private static String validateName(String value, String fieldName) {

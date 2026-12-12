@@ -324,4 +324,91 @@ class QuizCarabinerosApplicationTests {
         mockMvc.perform(head("/api/health"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void resetPasswordValidacionesYCambioExitoso() throws Exception {
+        // Dominio inválido -> 400
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "usuario@gmail.com",
+                                  "newPassword": "NuevaClave1"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+
+        // Contraseña sin mayúscula ni dígito -> 400
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "no.existe@carabineros.cl",
+                                  "newPassword": "debil"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+
+        // Usuario no registrado -> 404
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "no.existe@carabineros.cl",
+                                  "newPassword": "NuevaClave1"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").exists());
+
+        // Registrar usuario para probar cambio de contraseña
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Pedro Luis",
+                                  "apellidos": "Muñoz Castro",
+                                  "email": "pedro.munoz@carabineros.cl",
+                                  "password": "ClaveOriginal1"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        // Cambiar contraseña con normalización de correo -> 200
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "  PEDRO.MUNOZ@CARABINEROS.CL ",
+                                  "newPassword": "ClaveNueva2"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Contraseña actualizada correctamente"));
+
+        // Login con contraseña antigua -> 401
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "pedro.munoz@carabineros.cl",
+                                  "password": "ClaveOriginal1"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        // Login con nueva contraseña -> 200 y JWT válido
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "pedro.munoz@carabineros.cl",
+                                  "password": "ClaveNueva2"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+    }
 }

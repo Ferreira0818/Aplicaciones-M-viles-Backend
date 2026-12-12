@@ -45,6 +45,7 @@ API REST desarrollada en **Java 21** y **Spring Boot 4** para la aplicación mó
 | :--- | :--- | :--- |
 | `POST` | `/api/auth/register` | Registra un usuario `@carabineros.cl` y devuelve su JWT. |
 | `POST` | `/api/auth/login` | Valida credenciales y devuelve su JWT. |
+| `POST` | `/api/auth/reset-password` | Actualiza la contraseña de un usuario `@carabineros.cl` registrado. |
 | `GET` / `HEAD` | `/api/health` | Healthcheck del servicio (`{"status":"UP","timestamp":...}`). |
 
 ### Protegidos (`Authorization: Bearer <token>`)
