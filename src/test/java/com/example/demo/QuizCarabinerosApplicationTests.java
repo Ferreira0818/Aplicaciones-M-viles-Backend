@@ -17,9 +17,11 @@ import java.util.Map;
 
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -410,5 +412,281 @@ class QuizCarabinerosApplicationTests {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty());
+    }
+
+    @Test
+    void crudCursosCompleto() throws Exception {
+        // Sin token -> 401
+        mockMvc.perform(post("/api/cursos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombre": "Derecho Constitucional",
+                                  "descripcion": "Principios fundamentales y garantías constitucionales."
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        // Registrar usuario para obtener token
+        MvcResult reg = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Laura Elena",
+                                  "apellidos": "Vargas Silva",
+                                  "email": "laura.vargas@carabineros.cl",
+                                  "password": "ClaveSegura1"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String token = (String) JsonParserFactory.getJsonParser()
+                .parseMap(reg.getResponse().getContentAsString())
+                .get("token");
+
+        // Crear curso con datos inválidos -> 400
+        mockMvc.perform(post("/api/cursos")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombre": "  Ab  ",
+                                  "descripcion": "Corta"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+
+        // CREATE -> 201
+        MvcResult createResult = mockMvc.perform(post("/api/cursos")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombre": "  Derecho Constitucional  ",
+                                  "descripcion": "  Principios fundamentales y garantías constitucionales en Chile. "
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.nombre").value("Derecho Constitucional"))
+                .andExpect(jsonPath("$.descripcion").value("Principios fundamentales y garantías constitucionales en Chile."))
+                .andReturn();
+
+        Number creadoIdNum = (Number) JsonParserFactory.getJsonParser()
+                .parseMap(createResult.getResponse().getContentAsString())
+                .get("id");
+        long cursoId = creadoIdNum.longValue();
+
+        // READ -> 200
+        mockMvc.perform(get("/api/cursos/" + cursoId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.curso.id").value(cursoId))
+                .andExpect(jsonPath("$.curso.nombre").value("Derecho Constitucional"))
+                .andExpect(jsonPath("$.unidades", hasSize(0)));
+
+        // UPDATE -> 200
+        mockMvc.perform(put("/api/cursos/" + cursoId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombre": "Derecho Constitucional Aplicado",
+                                  "descripcion": "Garantías constitucionales y función policial."
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(cursoId))
+                .andExpect(jsonPath("$.nombre").value("Derecho Constitucional Aplicado"))
+                .andExpect(jsonPath("$.descripcion").value("Garantías constitucionales y función policial."));
+
+        // UPDATE curso inexistente -> 404
+        mockMvc.perform(put("/api/cursos/99999")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombre": "Curso Inexistente",
+                                  "descripcion": "Descripción válida de prueba."
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").exists());
+
+        // DELETE curso con unidades asociadas -> 409 Conflict
+        mockMvc.perform(delete("/api/cursos/1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").exists());
+
+        // DELETE curso creado sin unidades -> 204 No Content
+        mockMvc.perform(delete("/api/cursos/" + cursoId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        // READ tras eliminar -> 404
+        mockMvc.perform(get("/api/cursos/" + cursoId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNotFound());
+
+        // DELETE curso inexistente -> 404
+        mockMvc.perform(delete("/api/cursos/" + cursoId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void crudUsuariosCompleto() throws Exception {
+        // Sin token -> 401
+        mockMvc.perform(get("/api/usuarios"))
+                .andExpect(status().isUnauthorized());
+
+        // Registrar usuario operador para obtener token
+        MvcResult reg = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Admin Prueba",
+                                  "apellidos": "Sistema Central",
+                                  "email": "admin.prueba@carabineros.cl",
+                                  "password": "ClaveSegura1"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String token = (String) JsonParserFactory.getJsonParser()
+                .parseMap(reg.getResponse().getContentAsString())
+                .get("token");
+
+        // CREATE con dominio inválido -> 400
+        mockMvc.perform(post("/api/usuarios")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Diego",
+                                  "apellidos": "Fuentes",
+                                  "email": "diego@gmail.com",
+                                  "password": "ClaveSegura1"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+
+        // CREATE válido -> 201
+        MvcResult createResult = mockMvc.perform(post("/api/usuarios")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "  Diego Andrés  ",
+                                  "apellidos": "  Fuentes Lagos ",
+                                  "email": "  DIEGO.FUENTES@CARABINEROS.CL ",
+                                  "password": "ClaveInicial1"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.nombres").value("Diego Andrés"))
+                .andExpect(jsonPath("$.apellidos").value("Fuentes Lagos"))
+                .andExpect(jsonPath("$.email").value("diego.fuentes@carabineros.cl"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andReturn();
+
+        long usuarioId = ((Number) JsonParserFactory.getJsonParser()
+                .parseMap(createResult.getResponse().getContentAsString())
+                .get("id")).longValue();
+
+        // CREATE duplicado -> 409
+        mockMvc.perform(post("/api/usuarios")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Otro Nombre",
+                                  "apellidos": "Otro Apellido",
+                                  "email": "diego.fuentes@carabineros.cl",
+                                  "password": "ClaveInicial1"
+                                }
+                                """))
+                .andExpect(status().isConflict());
+
+        // READ lista -> 200
+        mockMvc.perform(get("/api/usuarios")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(greaterThan(1)));
+
+        // READ detalle -> 200
+        mockMvc.perform(get("/api/usuarios/" + usuarioId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(usuarioId))
+                .andExpect(jsonPath("$.email").value("diego.fuentes@carabineros.cl"));
+
+        // UPDATE sin cambiar contraseña -> 200
+        mockMvc.perform(put("/api/usuarios/" + usuarioId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Diego Actualizado",
+                                  "apellidos": "Fuentes Morales",
+                                  "email": "diego.fuentes@carabineros.cl"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombres").value("Diego Actualizado"))
+                .andExpect(jsonPath("$.apellidos").value("Fuentes Morales"));
+
+        // UPDATE con correo ya usado por otro usuario -> 409
+        mockMvc.perform(put("/api/usuarios/" + usuarioId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Diego Actualizado",
+                                  "apellidos": "Fuentes Morales",
+                                  "email": "admin.prueba@carabineros.cl"
+                                }
+                                """))
+                .andExpect(status().isConflict());
+
+        // UPDATE cambiando contraseña -> 200 y el login funciona con la nueva clave
+        mockMvc.perform(put("/api/usuarios/" + usuarioId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nombres": "Diego Actualizado",
+                                  "apellidos": "Fuentes Morales",
+                                  "email": "diego.nuevo@carabineros.cl",
+                                  "password": "ClaveActualizada2"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("diego.nuevo@carabineros.cl"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "diego.nuevo@carabineros.cl",
+                                  "password": "ClaveActualizada2"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+
+        // DELETE -> 204
+        mockMvc.perform(delete("/api/usuarios/" + usuarioId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        // READ tras eliminar -> 404
+        mockMvc.perform(get("/api/usuarios/" + usuarioId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNotFound());
     }
 }

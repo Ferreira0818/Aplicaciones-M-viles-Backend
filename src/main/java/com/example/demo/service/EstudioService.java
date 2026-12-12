@@ -79,4 +79,34 @@ public class EstudioService {
 
         return new QuizPreguntasResponse(QuizDto.from(quiz), preguntas);
     }
+
+    @Transactional
+    public CursoDto crearCurso(CursoRequest request) {
+        Curso curso = cursoRepository.save(new Curso(request.nombre(), request.descripcion()));
+        return CursoDto.from(curso);
+    }
+
+    @Transactional
+    public CursoDto actualizarCurso(Long cursoId, CursoRequest request) {
+        Curso curso = cursoRepository.findById(cursoId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Curso no encontrado"));
+
+        curso.setNombre(request.nombre());
+        curso.setDescripcion(request.descripcion());
+        return CursoDto.from(cursoRepository.save(curso));
+    }
+
+    @Transactional
+    public void eliminarCurso(Long cursoId) {
+        Curso curso = cursoRepository.findById(cursoId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Curso no encontrado"));
+
+        if (unidadRepository.existsByCurso_Id(cursoId)) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "No se puede eliminar un curso que tiene unidades asociadas");
+        }
+
+        cursoRepository.delete(curso);
+    }
 }

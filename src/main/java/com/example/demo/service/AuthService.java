@@ -80,7 +80,7 @@ public class AuthService {
         usuarioRepository.save(usuario);
     }
 
-    private static String validateName(String value, String fieldName) {
+    static String validateName(String value, String fieldName) {
         String trimmed = value == null ? "" : value.trim();
         if (trimmed.length() < 3) {
             throw new ApiException(
@@ -90,7 +90,7 @@ public class AuthService {
         return trimmed;
     }
 
-    private static String normalizeAndValidateEmail(String rawEmail) {
+    static String normalizeAndValidateEmail(String rawEmail) {
         String normalized = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
         if (!normalized.endsWith(ALLOWED_EMAIL_DOMAIN) || normalized.length() <= ALLOWED_EMAIL_DOMAIN.length()) {
             throw new ApiException(
@@ -100,7 +100,7 @@ public class AuthService {
         return normalized;
     }
 
-    private static void validatePassword(String password) {
+    static void validatePassword(String password) {
         if (password == null || password.length() < 6) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,

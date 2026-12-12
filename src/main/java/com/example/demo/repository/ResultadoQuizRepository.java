@@ -9,4 +9,5 @@ import java.util.List;
 public interface ResultadoQuizRepository extends JpaRepository<ResultadoQuiz, Long> {
     @EntityGraph(attributePaths = {"quiz", "usuario"})
     List<ResultadoQuiz> findByUsuario_IdOrderByFechaDesc(Long usuarioId);
+    void deleteByUsuario_Id(Long usuarioId);
 }

@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface UnidadRepository extends JpaRepository<Unidad, Long> {
     List<Unidad> findByCurso_IdOrderByIdAsc(Long cursoId);
+    boolean existsByCurso_Id(Long cursoId);
 }

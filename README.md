@@ -54,9 +54,17 @@ API REST desarrollada en **Java 21** y **Spring Boot 4** para la aplicación mó
 | :--- | :--- | :--- |
 | `GET` | `/api/cursos` | Lista todos los cursos disponibles. |
 | `GET` | `/api/cursos/{cursoId}` | Devuelve un curso con sus unidades y quizzes asociados. |
+| `POST` | `/api/cursos` | Crea un nuevo curso. |
+| `PUT` | `/api/cursos/{cursoId}` | Actualiza el nombre y descripción de un curso existente. |
+| `DELETE` | `/api/cursos/{cursoId}` | Elimina un curso (si no tiene unidades asociadas). |
 | `GET` | `/api/quizzes/{quizId}/preguntas` | Devuelve el quiz y sus preguntas ordenadas por ID. |
 | `POST` | `/api/resultados` | Guarda el puntaje de un intento del usuario autenticado. |
 | `GET` | `/api/resultados` | Lista el historial de puntajes del usuario autenticado. |
+| `GET` | `/api/usuarios` | Lista todos los usuarios registrados. |
+| `GET` | `/api/usuarios/{usuarioId}` | Devuelve los datos de un usuario por ID. |
+| `POST` | `/api/usuarios` | Crea un nuevo usuario `@carabineros.cl`. |
+| `PUT` | `/api/usuarios/{usuarioId}` | Actualiza los datos (y opcionalmente contraseña) de un usuario. |
+| `DELETE` | `/api/usuarios/{usuarioId}` | Elimina un usuario y su historial de resultados asociado. |
 
 ---
 
